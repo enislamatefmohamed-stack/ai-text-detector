@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+<title>كاشف النص المولّد — أداة داخلية</title>
+<meta name="theme-color" content="#0284C7">
+<style>
+  :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#0284c7;--brand2:#0c4a6e;
+        --ai:#dc2626;--human:#059669;--mix:#d97706}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.8}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+  header{padding:18px 0 6px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px}
+  label{display:block;font-size:14px;font-weight:700;margin:0 0 6px}
+  input[type=url],textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;font-family:inherit;background:#f8fafc;color:var(--ink)}
+  textarea{min-height:130px;resize:vertical;direction:rtl}
+  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button{border:0;border-radius:12px;padding:12px 18px;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;background:var(--brand);color:#fff}
+  button.ghost{background:#e0f2fe;color:var(--brand2)}
+  button:disabled{opacity:.55;cursor:default}
+  .hidden{display:none!important}
+  .status{font-size:14px;color:var(--brand2);background:#e0f2fe;border-radius:12px;padding:10px 12px;margin-top:10px}
+  .status.err{background:#fee2e2;color:#991b1b}
+  .verdict{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .big{font-size:40px;font-weight:900;line-height:1}
+  .bar{height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin:10px 0 6px}
+  .bar>i{display:block;height:100%;border-radius:999px;transition:width .5s}
+  .meta{font-size:13px;color:var(--muted)}
+  h2{font-size:17px;margin:18px 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th{color:var(--muted);font-weight:700;font-size:12.5px}
+  td.v{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mini{height:6px;border-radius:99px;background:#e2e8f0;min-width:54px;overflow:hidden}
+  .mini>i{display:block;height:100%}
+  .note{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chip{background:#e0f2fe;color:#075985;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}
+  .err{border-right:3px solid #f59e0b;padding:6px 10px;margin:6px 0;background:#fffbeb;border-radius:8px;font-size:13.5px}
+  .err b{color:#92400e}
+  .err span{color:var(--muted);font-size:12.5px;display:block}
+  .ok{color:var(--human);font-size:14px}
+  details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand2)}
+  .src{font-size:12.5px;color:var(--muted);word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>كاشف النص المولّد</h1>
+    <p class="sub">أداة داخلية: تحط لينك مقال، تقراه، وتطلع حكم بشري/مولّد + أخطاء + كلمات مفتاحية. كل الحسابات محليّة في المتصفح.</p>
+  </header>
+
+  <div class="card">
+    <label for="url">لينك المقال</label>
+    <input id="url" type="url" placeholder="https://eslamatef-sepia.vercel.app/blog/..." dir="ltr">
+    <div class="row">
+      <button id="go">حلّل المقال</button>
+      <button id="togglePaste" class="ghost">أو الصق النص</button>
+    </div>
+    <div id="pasteBox" class="hidden" style="margin-top:12px">
+      <label for="paste">النص</label>
+      <textarea id="paste" placeholder="الصق نص المقال هنا..."></textarea>
+      <div class="row"><button id="goText">حلّل النص</button></div>
+    </div>
+    <div id="status" class="status hidden"></div>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="verdict">
+        <div id="score" class="big">—</div>
+        <div>
+          <div id="verdict" style="font-weight:900;font-size:17px">—</div>
+          <div id="conf" class="meta">—</div>
+        </div>
+      </div>
+      <div class="bar"><i id="barFill" style="width:0;background:var(--brand)"></i></div>
+      <div class="meta">٠ = بشري جداً &nbsp;·&nbsp; ١٠٠ = مولّد جداً</div>
+      <div class="meta" id="docinfo" style="margin-top:8px"></div>
+      <div class="src" id="source"></div>
+    </div>
+
+    <div class="card">
+      <h2>الأرقام: كل إشارة ووزنها</h2>
+      <table>
+        <thead><tr><th>الإشارة</th><th>القيمة</th><th>احتمال AI</th><th>الوزن</th></tr></thead>
+        <tbody id="signals"></tbody>
+      </table>
+      <p class="meta" style="margin:10px 0 0">النتيجة النهائية = متوسط مرجّح لاحتمال AI في كل إشارة. الإشارات اللي وزنها ٠ محسوبة ومعروضة لكنها مش داخلة في القرار.</p>
+    </div>
+
+    <div class="card">
+      <h2>الأخطاء (إملاء / نحو / ترقيم / تكرار)</h2>
+      <div id="errors"></div>
+    </div>
+
+    <div class="card">
+      <h2>الكلمات المفتاحية</h2>
+      <div id="keywords" class="chips"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>المنهجية والحدود</summary>
+      <p class="meta" style="margin-top:8px">
+        الحكم مبني على إشارات أسلوبية بتتحسب محلياً على النص: انتظام طول الفقرات والجمل (burstiness)،
+        ومتوسط «تعجّب» الكلمات (perplexity) على موديل عربي مفتوح (١-جرام مدرب على ٩ ميجابايت من ويكيبيديا العربية)،
+        وتفاوت التعجّب، وتكرار المقاطع وبدايات الجمل، وعبارات جاهزة شائعة في النص المولّد، ومدى التحديد (أرقام/أسماء/اقتباسات)،
+        وكثافة القوائم والعناوين. مفيش أي API مدفوع ولا حد استخدام.
+      </p>
+      <p class="meta">
+        الحدود: الأداة أسلوبية مش قاضية. النصوص الأقل من ١٢٠ كلمة مالهاش حكم. الترجمة، والنصوص الرسمية الجافة،
+        والمقالات الصحفية المحررة بتميل لنتيجة «مولّد» غلط. والنص المولّد المحرر بعناية ممكن يطلع «بشري».
+        استخدمها كمؤشر مش كحكم نهائي.
+      </p>
+    </details>
+  </div>
+</div>
+
+<script src="lm.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var statusEl=$('status'), resultEl=$('result');
+
+  if(window.AIDET_LM && window.AIDET) AIDET.setLM(window.AIDET_LM);
+
+  function setStatus(msg,isErr){
+    if(!msg){statusEl.classList.add('hidden');return}
+    statusEl.textContent=msg;
+    statusEl.className='status'+(isErr?' err':'');
+  }
+  function color(cls){return cls==='ai'?'var(--ai)':cls==='human'?'var(--human)':'var(--mix)'}
+
+  function render(r,title,url,how){
+    $('score').textContent=r.score.toFixed(0);
+    $('score').style.color=color(r.cls);
+    $('verdict').textContent=r.verdict;
+    $('verdict').style.color=color(r.cls);
+    var b=$('barFill'); b.style.width=Math.max(2,Math.min(100,r.score))+'%'; b.style.background=color(r.cls);
+    $('conf').textContent='درجة الثقة: '+r.confidence+'%'+(r.enoughText?'':' · النص قصير، خد النتيجة بحذر');
+    $('docinfo').textContent=(title?('«'+title.slice(0,90)+'» · '):'')+r.stats.words+' كلمة · '+r.stats.sentences+' جملة · '+r.stats.paragraphs+' فقرة · perplexity ≈ '+Math.round(r.stats.perplexity);
+    $('source').textContent=url?('المصدر: '+url+(how?(' — القراءة: '+how):'')):'';
+
+    var tb=$('signals'); tb.innerHTML='';
+    r.signals.forEach(function(s){
+      var tr=document.createElement('tr');
+      var aiPct=Math.round(s.ai*100);
+      tr.innerHTML='<td>'+s.label+'<span class="note">'+s.note+'</span></td>'+
+        '<td class="v">'+s.fmt(s.value)+'</td>'+
+        '<td><div class="mini"><i style="width:'+aiPct+'%;background:'+(s.weight?'#dc2626':'#94a3b8')+'"></i></div><span class="note">'+aiPct+'%</span></td>'+
+        '<td class="v">'+(s.weight||'—')+'</td>';
+      tb.appendChild(tr);
+    });
+
+    var eb=$('errors'); eb.innerHTML='';
+    if(!r.errors.length){ eb.innerHTML='<div class="ok">مفيش أخطاء ظاهرة من الفحص المحلي.</div>'; }
+    else r.errors.forEach(function(e){
+      var d=document.createElement('div'); d.className='err';
+      d.innerHTML='<b>'+e.type+'</b> — '+e.msg+' <span>'+(e.sample?('مثال: '+String(e.sample).slice(0,90)):'')+(e.count>1?(' (×'+e.count+')'):'')+'</span>';
+      eb.appendChild(d);
+    });
+
+    var kb=$('keywords'); kb.innerHTML='';
+    if(!r.keywords.length) kb.innerHTML='<span class="meta">مفيش كلمات مفتاحية كافية.</span>';
+    r.keywords.forEach(function(k){ var c=document.createElement('span'); c.className='chip'; c.textContent=k.term; kb.appendChild(c); });
+
+    resultEl.classList.remove('hidden');
+    if(resultEl.scrollIntoView) resultEl.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  function looksLikeHtml(t){ return /<\s*(html|body|div|p|article|main)\b/i.test(t.slice(0,5000)); }
+
+  function fromHtml(html){
+    var doc=new DOMParser().parseFromString(html,'text/html');
+    return AIDET.extractFromDoc(doc);
+  }
+  function fromMarkdown(md){
+    var t=md.replace(/^(Title|URL Source|Published Time|Markdown Content|Warning):.*$/gm,'');
+    t=t.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1');
+    return {title:'',text:t.replace(/[#*>`|]/g,' ')};
+  }
+
+  async function attempt(getter){
+    try{
+      var txt=await getter();
+      if(!txt || txt.length<300) return null;
+      var ex=looksLikeHtml(txt)?fromHtml(txt):fromMarkdown(txt);
+      if(!ex || !ex.text) return null;
+      var w=ex.text.split(/\s+/).length;
+      if(w<60) return null;
+      return ex;
+    }catch(e){ return null; }
+  }
+
+  async function getArticle(url){
+    var u;
+    try{ u=new URL(url); }catch(e){ throw new Error('اللينك مش صحيح'); }
+
+    if(/\.wikipedia\.org$/.test(u.hostname)){
+      var title=decodeURIComponent(u.pathname.replace(/^\/wiki\//,''));
+      var api='https://'+u.hostname+'/w/api.php?action=parse&format=json&formatversion=2&prop=text&redirects=1&origin=*&page='+encodeURIComponent(title);
+      var ex=await attempt(async function(){
+        var r=await fetch(api); if(!r.ok) throw new Error('api '+r.status);
+        var j=await r.json(); if(!j.parse||!j.parse.text) throw new Error('no page');
+        return j.parse.text;
+      });
+      if(ex) return {ex:ex,how:'Wikipedia API'};
+      throw new Error('مقدرتش أقرا صفحة ويكيبيديا');
+    }
+
+    var enc=encodeURIComponent(url);
+    var chain=[
+      ['مباشر',function(){return fetch(url,{mode:'cors'}).then(function(r){return r.ok?r.text():null})}],
+      ['allorigins',function(){return fetch('https://api.allorigins.win/raw?url='+enc).then(function(r){return r.ok?r.text():null})}],
+      ['allorigins-json',function(){return fetch('https://api.allorigins.win/get?url='+enc).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&j.contents})}],
+      ['codetabs',function(){return fetch('https://api.codetabs.com/v1/proxy?quest='+enc).then(function(r){return r.ok?r.text():null})}],
+      ['jina',function(){return fetch('https://r.jina.ai/'+url).then(function(r){return r.ok?r.text():null})}]
+    ];
+    for(var i=0;i<chain.length;i++){
+      setStatus('بقرا الرابط... ('+chain[i][0]+')');
+      var got=await attempt(chain[i][1]);
+      if(got) return {ex:got,how:chain[i][0]};
+    }
+    throw new Error('تعذّر قراءة الرابط من أي مسار. جرّب «الصق النص» بدل اللينك.');
+  }
+
+  async function runUrl(){
+    var url=$('url').value.trim();
+    if(!url){ setStatus('اكتب لينك الأول',true); return; }
+    $('go').disabled=true; setStatus('بقرا الرابط...');
+    try{
+      var got=await getArticle(url);
+      setStatus('بحلّل '+got.ex.text.split(/\s+/).length+' كلمة...');
+      var res=AIDET.analyze(got.ex.text);
+      render(res,got.ex.title,url,got.how);
+      setStatus('');
+    }catch(e){ setStatus(e.message||'حصل خطأ',true); }
+    finally{ $('go').disabled=false; }
+  }
+
+  function runText(){
+    var t=$('paste').value.trim();
+    if(t.split(/\s+/).length<40){ setStatus('النص قصير جداً',true); return; }
+    var res=AIDET.analyze(t);
+    render(res,'','نص ملصوق','');
+    setStatus('');
+  }
+
+  $('go').addEventListener('click',runUrl);
+  $('goText').addEventListener('click',runText);
+  $('togglePaste').addEventListener('click',function(){ $('pasteBox').classList.toggle('hidden'); });
+  $('url').addEventListener('keydown',function(e){ if(e.key==='Enter') runUrl(); });
+})();
+</script>
+</body>
+</html>
