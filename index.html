@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
 <title>كاشف النص المولّد — أداة داخلية</title>
 <meta name="theme-color" content="#0284C7">
+<meta name="robots" content="noindex,nofollow">
 <style>
   :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#0284c7;--brand2:#0c4a6e;
         --ai:#dc2626;--human:#059669;--mix:#d97706}
@@ -45,6 +46,16 @@
   .err span{color:var(--muted);font-size:12.5px;display:block}
   .ok{color:var(--human);font-size:14px}
   details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--brand2)}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media (max-width:480px){
+    .wrap{padding:12px 10px 48px}
+    h1{font-size:20px}
+    .big{font-size:34px}
+    table{font-size:12.5px}
+    th,td{padding:7px 4px}
+    .mini{min-width:42px}
+    .note{font-size:11px}
+  }
   .src{font-size:12.5px;color:var(--muted);word-break:break-all}
 </style>
 </head>
@@ -87,10 +98,10 @@
 
     <div class="card">
       <h2>الأرقام: كل إشارة ووزنها</h2>
-      <table>
+      <div class="tablewrap"><table>
         <thead><tr><th>الإشارة</th><th>القيمة</th><th>احتمال AI</th><th>الوزن</th></tr></thead>
         <tbody id="signals"></tbody>
-      </table>
+      </table></div>
       <p class="meta" style="margin:10px 0 0">النتيجة النهائية = متوسط مرجّح لاحتمال AI في كل إشارة. الإشارات اللي وزنها ٠ محسوبة ومعروضة لكنها مش داخلة في القرار.</p>
     </div>
 
