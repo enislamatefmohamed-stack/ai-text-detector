@@ -200,6 +200,15 @@
     }catch(e){ return null; }
   }
 
+  function withTimeout(promise, ms){
+    return new Promise(function(resolve,reject){
+      var done=false;
+      var t=setTimeout(function(){ if(!done){done=true;reject(new Error('timeout'))} },ms);
+      promise.then(function(v){ if(!done){done=true;clearTimeout(t);resolve(v)} },
+                   function(e){ if(!done){done=true;clearTimeout(t);reject(e)} });
+    });
+  }
+
   async function getArticle(url){
     var u;
     try{ u=new URL(url); }catch(e){ throw new Error('اللينك مش صحيح'); }
@@ -219,14 +228,14 @@
     var enc=encodeURIComponent(url);
     var chain=[
       ['مباشر',function(){return fetch(url,{mode:'cors'}).then(function(r){return r.ok?r.text():null})}],
+      ['jina',function(){return fetch('https://r.jina.ai/'+url).then(function(r){return r.ok?r.text():null})}],
       ['allorigins',function(){return fetch('https://api.allorigins.win/raw?url='+enc).then(function(r){return r.ok?r.text():null})}],
       ['allorigins-json',function(){return fetch('https://api.allorigins.win/get?url='+enc).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&j.contents})}],
-      ['codetabs',function(){return fetch('https://api.codetabs.com/v1/proxy?quest='+enc).then(function(r){return r.ok?r.text():null})}],
-      ['jina',function(){return fetch('https://r.jina.ai/'+url).then(function(r){return r.ok?r.text():null})}]
+      ['codetabs',function(){return fetch('https://api.codetabs.com/v1/proxy?quest='+enc).then(function(r){return r.ok?r.text():null})}]
     ];
     for(var i=0;i<chain.length;i++){
       setStatus('بقرا الرابط... ('+chain[i][0]+')');
-      var got=await attempt(chain[i][1]);
+      var got=await attempt(function(){ return withTimeout(chain[i][1](), 15000); });
       if(got) return {ex:got,how:chain[i][0]};
     }
     throw new Error('تعذّر قراءة الرابط من أي مسار. جرّب «الصق النص» بدل اللينك.');
